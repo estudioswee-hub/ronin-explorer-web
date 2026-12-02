@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ronin Explorer</title>
+  <meta name="description" content="Ferramenta para o gimbal DJI Ronin 1 por Bluetooth, direto no navegador.">
+  <meta name="theme-color" content="#14161a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="2"/></svg>
+      <h1>Ronin Explorer</h1>
+      <span id="status" class="pill off">Desconectado</span>
+    </div>
+    <div class="conn">
+      <label class="model">Modelo
+        <select id="model">
+          <option value="25">Ronin</option>
+          <option value="21">Ronin-M</option>
+          <option value="32">Ronin-MX</option>
+        </select>
+      </label>
+      <button id="btnConnect" class="primary">Conectar</button>
+      <button id="btnDisconnect" hidden>Desconectar</button>
+    </div>
+    <div id="fw" class="muted small">Firmware: —</div>
+  </header>
+
+  <div id="unsupported" class="banner" hidden></div>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="live" aria-selected="true">Ao vivo</button>
+    <button role="tab" data-tab="calib">Calibração</button>
+    <button role="tab" data-tab="ctrl">Controle</button>
+    <button role="tab" data-tab="func">Funções e perfis</button>
+    <button role="tab" data-tab="remote">Controle remoto</button>
+    <button role="tab" data-tab="params">Parâmetros</button>
+    <button role="tab" data-tab="log">Registro</button>
+  </nav>
+
+  <main>
+    <!-- AO VIVO -->
+    <section id="tab-live" class="tab">
+      <div class="axes" id="axes"></div>
+      <div class="grid2" id="statusGrid"></div>
+      <h2>Diagnóstico</h2>
+      <div id="diag" class="card diag">Conecte ao Ronin para ver as leituras.</div>
+    </section>
+
+    <!-- CALIBRAÇÃO -->
+    <section id="tab-calib" class="tab" hidden>
+      <p class="muted">Rotinas automáticas do próprio Ronin, iniciadas do mesmo jeito que o app oficial. Antes de começar, o app confere: motores ligados, nenhuma rotina em andamento, esforço de cada motor abaixo de 30% (câmera balanceada), temperatura abaixo de 55 °C, bateria acima de 25% e gimbal parado. Também salva um backup de todos os parâmetros (aba Registro). O Ronin não tem comando para cancelar: em emergência, desligue-o no botão de energia.</p>
+      <div class="stack">
+        <button class="big needs-conn" data-routine="autotune">Auto Tune Stability<small>ajusta a rigidez dos motores</small></button>
+        <p class="help">O Ronin mede a câmera montada e ajusta sozinho a rigidez de cada motor. A DJI recomenda rodar sempre que trocar câmera, lente ou acessórios.</p>
+        <button class="big needs-conn" data-routine="imu">Calibrar o sistema<small>IMU, corrige drift</small></button>
+        <p class="help">Só use se algum eixo estiver "escorregando" (drift). O Ronin precisa estar no suporte, totalmente parado, até terminar.</p>
+      </div>
+      <h2>Movimento do pan</h2>
+      <p class="muted">Os limites do pan (esquerda/direita) travam o giro pelo controle. Com os dois em 0 o pan gira 360° sem parar (assim diz a ajuda do app oficial). Confira se nenhum cabo vai enrolar no giro.</p>
+      <div class="stack">
+        <button class="big needs-conn" id="btnPan360">Liberar pan 360°<small>limites em 0, guarda os atuais</small></button>
+        <button class="needs-conn" id="btnPanBack">Voltar os limites do pan como estavam</button>
+        <div id="panNow" class="muted small"></div>
+      </div>
+      <div id="routineStatus" class="card status-line">Nenhuma rotina em andamento.</div>
+    </section>
+
+    <!-- CONTROLE -->
+    <section id="tab-ctrl" class="tab" hidden>
+      <p class="muted">Sensibilidade do controle remoto e do joystick da alça. Mude os números e toque em <b>SALVAR E ENVIAR</b>. Antes de gravar, o app mostra o que muda e guarda um backup.</p>
+      <div class="savebar">
+        <button class="save needs-conn" id="btnCtrlSave">💾 SALVAR E ENVIAR AO RONIN</button>
+        <div id="ctrlStatus" class="muted">Nada alterado.</div>
+        <div class="row wrap">
+          <button id="btnCtrlSoft">Sugestão: menos sensível</button>
+          <button id="btnCtrlUndo">Desfazer mudanças</button>
+          <button class="needs-conn" id="btnCtrlRead">Ler do Ronin</button>
+        </div>
+      </div>
+      <div id="ctrlGroups"></div>
+    </section>
+
+    <!-- FUNÇÕES E PERFIS -->
+    <section id="tab-func" class="tab" hidden>
+      <h2>Funções do Ronin</h2>
+      <div id="toggles" class="card"></div>
+      <div class="savebar">
+        <button class="save needs-conn" id="btnFnSave">💾 SALVAR E ENVIAR AO RONIN</button>
+        <div id="fnStatus" class="muted">Nada alterado.</div>
+      </div>
+      <h2>Motores (Motor Kill)</h2>
+      <p class="muted">Desligar os motores solta todos os eixos. <b>Segure a câmera.</b> O app bloqueia enquanto houver Auto Tune ou calibração em andamento.</p>
+      <div class="row wrap">
+        <button class="danger needs-conn" id="btnMotorOff">Desligar motores</button>
+        <button class="needs-conn" id="btnMotorOn">Ligar motores</button>
+        <span id="motorNow" class="muted small"></span>
+      </div>
+      <h2>Perfis</h2>
+      <p class="muted">Um perfil guarda rigidez, força, filtros, limites, sensibilidade do controle e as funções acima. Fica salvo neste aparelho e pode ser baixado como arquivo .json.</p>
+      <div class="row wrap">
+        <input id="profileName" placeholder="Nome do perfil (ex.: Sony A7 + 24-70)">
+        <button class="needs-conn" id="btnProfileSave">Salvar perfil</button>
+        <label class="button">Abrir arquivo…<input type="file" id="profileFile" accept=".json,application/json" hidden></label>
+      </div>
+      <div id="profiles" class="list"></div>
+    </section>
+
+    <!-- CONTROLE REMOTO -->
+    <section id="tab-remote" class="tab" hidden>
+      <div class="remote">
+        <div id="remoteDrawing"></div>
+        <div>
+          <h2>O que cada peça faz</h2>
+          <p class="muted small">Valores "ao vivo" aparecem quando o Ronin está conectado.</p>
+          <ol id="remoteLegend" class="legend"></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- PARÂMETROS -->
+    <section id="tab-params" class="tab" hidden>
+      <div class="row wrap">
+        <button class="needs-conn" id="btnReadAll">Ler todos de novo</button>
+        <button id="btnBackup">Baixar backup (JSON)</button>
+        <input id="paramFilter" type="search" placeholder="Filtrar (ex.: stiffness, pan)">
+      </div>
+      <p class="muted small">Somente leitura. ✎ = o app pode gravar este parâmetro (pela aba certa, com confirmação).</p>
+      <div class="table-wrap"><table id="paramTable">
+        <thead><tr><th>#</th><th>Parâmetro</th><th>Valor</th><th>Padrão</th><th>Faixa</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
+
+    <!-- REGISTRO -->
+    <section id="tab-log" class="tab" hidden>
+      <div class="row wrap">
+        <button id="btnCapture">Baixar registro da sessão (.jsonl)</button>
+        <button id="btnClearLog">Limpar tela</button>
+      </div>
+      <pre id="log" class="log"></pre>
+      <h2>Backups automáticos</h2>
+      <p class="muted small">Feitos antes de cada gravação. Ficam neste navegador (últimos 30). Baixe os importantes.</p>
+      <div id="backups" class="list"></div>
+    </section>
+  </main>
+
+  <dialog id="confirm">
+    <form method="dialog">
+      <h2 id="confirmTitle">Confirmar</h2>
+      <div id="confirmBody"></div>
+      <div class="row end">
+        <button value="no">Cancelar</button>
+        <button value="yes" class="primary" id="confirmYes">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="muted small">Ronin Explorer web · Wee Estudios · não oficial, sem vínculo com a DJI</footer>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
